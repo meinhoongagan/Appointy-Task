@@ -1,0 +1,47 @@
+MORPHLINK – SUMMARY AND QUICK START
+What’s included
+Modular monolith: Auth, Link Manager, Redirector, Analytics
+Optional microservices: auth_service, links_service, analytics_service, redirector_service
+Nginx gateway: /r/* → redirector; /auth/* → auth; /links/* → links; /analytics/* → analytics; fallback → monolith
+Redis cache for redirects (read-through + write-through)
+Observability: Prometheus + Grafana (provisioned datasource/dashboard), alert rules
+Demo scaling APIs: POST /ops/scale (generic), POST /ops/scale/app (monolith)
+Prereqs
+Docker Desktop (Compose), Git, curl
+DATABASE_URL (Postgres DSN), Redis via Compose
+Env (.env in project root)
+DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST/DB?sslmode=require&channel_binding=require
+REDIS_URL=redis://redis:6379/0
+Start stack
+docker compose up -d redis app auth links analytics redirector nginx prometheus grafana
+Verify
+Gateway docs: http://localhost:8080/docs
+Auth: http://localhost:8080/auth/...
+Links: http://localhost:8080/links/...
+Analytics: http://localhost:8080/analytics/...
+Redirect: http://localhost:8080/r/{short_code}
+Prometheus: http://127.0.0.1:9090 (Targets UP)
+Grafana: http://127.0.0.1:3000 (admin/admin), dashboard in folder “Morphlink”
+Minimal flow
+Register: POST /auth/register {"email":"a@b.com","password":"x"}
+Login: POST /auth/login (form username/password) → access_token
+Create link: POST /links/ with Authorization: Bearer <token> {"long_url":"https://example.com"}
+Redirect: GET /r/{short_code} (302); repeat to warm cache
+Scaling (debug=True)
+Monolith: curl -X POST "http://127.0.0.1:8000/ops/scale/app?replicas=3"
+Generic: curl -X POST "http://127.0.0.1:8000/ops/scale?target=links&replicas=2"
+Check: docker compose ps
+Metrics quick checks (Prometheus)
+http_requests_total
+rate(cache_hits_total[1m]) / (rate(cache_hits_total[1m]) + rate(cache_misses_total[1m]))
+histogram_quantile(0.95, sum by (le) (rate(redirect_processing_seconds_bucket[5m])))
+Common issues
+If Docker not available in current shell, run in WSL where you used compose.
+Redis start error: change host port or set command to ["redis-server"]; docker compose up -d redis
+Targets DOWN: ensure services up and names match prometheus.yml
+Switching modes
+Monolith only: scale via /ops/scale/app; route via gateway fallback or expose :8000
+Microservices: route via Nginx per-prefix and scale with /ops/scale
+Cleanup
+docker compose down
+docker compose restart <service>

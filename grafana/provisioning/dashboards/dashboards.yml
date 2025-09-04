@@ -1,0 +1,11 @@
+apiVersion: 1
+providers:
+  - name: Morphlink
+    orgId: 1
+    folder: "Morphlink"
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    options:
+      path: /var/lib/grafana/dashboards
+

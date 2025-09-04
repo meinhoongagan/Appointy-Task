@@ -2,6 +2,7 @@ import secrets
 import string
 from typing import Optional
 from sqlalchemy.orm import Session
+from app.core.cache import get_redis
 from app.link_manager import models
 
 
@@ -19,6 +20,14 @@ def create_link(db: Session, owner_id: int, long_url: str) -> models.Link:
     db.add(link)
     db.commit()
     db.refresh(link)
+    # write-through cache populate
+    try:
+        redis = get_redis()
+        # best-effort set with TTL 1h
+        import asyncio
+        asyncio.create_task(redis.set(f"link:{link.short_code}", link.long_url, ex=60 * 60))
+    except Exception:
+        pass
     return link
 
 
@@ -47,9 +56,23 @@ def update_link(db: Session, link: models.Link, long_url: Optional[str] = None) 
     db.add(link)
     db.commit()
     db.refresh(link)
+    # update cache if present
+    try:
+        redis = get_redis()
+        import asyncio
+        asyncio.create_task(redis.set(f"link:{link.short_code}", link.long_url, ex=60 * 60))
+    except Exception:
+        pass
     return link
 
 
 def delete_link(db: Session, link: models.Link) -> None:
     db.delete(link)
     db.commit()
+    # invalidate cache
+    try:
+        redis = get_redis()
+        import asyncio
+        asyncio.create_task(redis.delete(f"link:{link.short_code}"))
+    except Exception:
+        pass

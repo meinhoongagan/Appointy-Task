@@ -1,0 +1,20 @@
+groups:
+  - name: redirector-alerts
+    rules:
+      - alert: RedirectorHighLatencyP95
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{handler=~"/r/.*"}[5m])) by (le)) > 0.15
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redirector p95 latency high (>150ms)"
+
+      - alert: RedirectorDown
+        expr: up{job="fastapi"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Redirector target is down"
+
+

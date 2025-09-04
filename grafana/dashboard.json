@@ -1,0 +1,33 @@
+{
+  "title": "Morphlink Overview",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Request rate",
+      "targets": [
+        {"expr": "sum by (method,handler,status_code) (rate(http_requests_total[1m]))"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Redirect p95 latency",
+      "targets": [
+        {"expr": "histogram_quantile(0.95, sum by (le) (rate(redirect_processing_seconds_bucket[5m])))"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Login attempts by outcome",
+      "targets": [
+        {"expr": "sum by (outcome) (rate(login_attempts_total[5m]))"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Links created",
+      "targets": [
+        {"expr": "rate(links_created_total[5m])"}
+      ]
+    }
+  ]
+}

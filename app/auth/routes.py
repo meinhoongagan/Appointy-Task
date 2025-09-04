@@ -3,6 +3,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials, OAuth2Pas
 from sqlalchemy.orm import Session
 from app.core.database import get_db_session
 from app.auth import schemas, services
+from app.metrics import login_attempts_total, users_registered_total
 from app.auth.models import User
 
 router = APIRouter()
@@ -29,6 +30,8 @@ def register(payload: schemas.UserCreate, db: Session = Depends(get_db_session))
     if services.get_user_by_email(db, payload.email):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered")
     user = services.create_user(db, payload.email, payload.password)
+    # metric: successful registration
+    users_registered_total.inc()
     return user
 
 
@@ -36,6 +39,10 @@ def register(payload: schemas.UserCreate, db: Session = Depends(get_db_session))
 def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db_session)):
     user = services.get_user_by_email(db, form_data.username)
     if not user or not services.verify_password(form_data.password, user.hashed_password):
+        # metric: login failure
+        login_attempts_total.labels(outcome="failure").inc()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect email or password")
     token = services.create_access_token(user.email)
+    # metric: login success
+    login_attempts_total.labels(outcome="success").inc()
     return {"access_token": token, "token_type": "bearer"}

@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     # Database
     database_url: str = Field(default="sqlite:///./app.db")
 
+    # Cache
+    redis_url: str = Field(default="redis://localhost:6379/0")
+
     class Config:
         env_file = ".env"
         extra = "ignore"
